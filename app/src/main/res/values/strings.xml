@@ -1,0 +1,123 @@
+<resources>
+    <string name="app_name">Aperture</string>
+
+    <!-- Navigation & common -->
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_close">Close</string>
+    <string name="nav_camera">Camera</string>
+    <string name="nav_darkroom">Darkroom</string>
+    <string name="nav_library">Library</string>
+
+    <!-- Permission screen -->
+    <string name="permission_title">Frame Light Like a Pro</string>
+    <string name="permission_body">Grant camera access for live composition guides, automatic exposure balancing, and instant darkroom enhancement.</string>
+    <string name="permission_grant_cta">Enable Camera</string>
+    <string name="permission_import_cta">Import &amp; Enhance Photo</string>
+    <string name="permission_denied_hint">Camera access is disabled. You can still import any photo from your device or enable access in Settings.</string>
+    <string name="permission_open_settings">Open Settings</string>
+    <string name="cd_permission_hero">Precision camera lens illuminated with warm amber rim light</string>
+
+    <!-- Camera viewfinder -->
+    <string name="cd_shutter_button">Capture photo</string>
+    <string name="cd_switch_camera">Switch front or rear camera</string>
+    <string name="cd_open_library">Open photo library</string>
+    <string name="cd_import_photo">Import photo to enhance</string>
+    <string name="cd_toggle_controls">Toggle pro camera controls</string>
+    <string name="cd_toggle_histogram">Toggle live histogram</string>
+    <string name="cd_toggle_flash">Cycle flash mode</string>
+    <string name="cd_toggle_fill_light">Toggle soft screen fill light</string>
+    <string name="cd_toggle_auto_light">Toggle smart auto exposure balancing</string>
+    <string name="cd_toggle_auto_enhance">Toggle automatic darkroom enhance on capture</string>
+    <string name="cd_cycle_grid">Cycle framing grid overlay</string>
+    <string name="label_auto_light">AUTO LIGHT</string>
+    <string name="label_auto_enhance">AUTO PRO</string>
+    <string name="label_raw_only">RAW</string>
+    <string name="label_controls">PRO</string>
+    <string name="label_flash_off">OFF</string>
+    <string name="label_flash_auto">AUTO</string>
+    <string name="label_flash_on">ON</string>
+    <string name="label_flash_torch">TORCH</string>
+    <string name="label_grid_thirds">3×3</string>
+    <string name="label_grid_golden">PHI</string>
+    <string name="label_grid_cross">CROSS</string>
+    <string name="label_grid_off">OFF</string>
+    <string name="label_wb_auto">AUTO</string>
+    <string name="label_wb_daylight">SUN</string>
+    <string name="label_wb_cloudy">CLOUD</string>
+    <string name="label_wb_tungsten">WARM</string>
+    <string name="label_wb_golden">GOLD</string>
+    <string name="label_ev_control">EXPOSURE</string>
+    <string name="label_wb_control">WHITE BALANCE</string>
+    <string name="label_grid_control">FRAME GUIDE</string>
+    <string name="guidance_optimal">LOCKED • OPTIMAL FRAME</string>
+    <string name="guidance_level_good">LEVEL • LIGHTING BALANCED</string>
+    <string name="guidance_tilt_left">LEVEL LEFT</string>
+    <string name="guidance_tilt_right">LEVEL RIGHT</string>
+    <string name="guidance_move_left">SHIFT SUBJECT RIGHT</string>
+    <string name="guidance_move_right">SHIFT SUBJECT LEFT</string>
+    <string name="guidance_move_up">TILT SLIGHTLY UP</string>
+    <string name="guidance_move_down">TILT SLIGHTLY DOWN</string>
+    <string name="guidance_low_light">LOW LIGHT • BOOSTING EV</string>
+    <string name="guidance_harsh_highlights">BRIGHT • BALANCING HIGHLIGHTS</string>
+    <string name="guidance_capturing">Developing RAW…</string>
+    <string name="camera_error_generic">Unable to start camera preview on this device.</string>
+    <string name="camera_retry">Retry</string>
+    <string name="capture_error">Could not capture photo. Please try again.</string>
+
+    <!-- Darkroom editor -->
+    <string name="darkroom_title">Darkroom</string>
+    <string name="darkroom_raw">RAW</string>
+    <string name="darkroom_enhanced">PRO</string>
+    <string name="darkroom_before_after">Hold to compare</string>
+    <string name="darkroom_split_mode">Split</string>
+    <string name="darkroom_side_by_side">Side</string>
+    <string name="darkroom_re_auto">Re-Auto</string>
+    <string name="darkroom_reset_raw">Reset</string>
+    <string name="darkroom_save">Save</string>
+    <string name="darkroom_saved">Saved to Gallery</string>
+    <string name="darkroom_save_failed">Could not save photo.</string>
+    <string name="darkroom_share">Share</string>
+    <string name="darkroom_enhancing">Enhancing details &amp; color…</string>
+    <string name="darkroom_auto_summary_label">Auto-calibrated from RAW histogram</string>
+    <string name="darkroom_tab_looks">Looks</string>
+    <string name="darkroom_tab_adjust">Adjust</string>
+    <string name="darkroom_tab_crop">Crop</string>
+    <string name="darkroom_empty_title">No Active Frame</string>
+    <string name="darkroom_empty_body">Capture a frame or import a photo to automatically balance lighting, color, and micro-detail.</string>
+    <string name="adj_exposure">Exposure</string>
+    <string name="adj_contrast">Contrast</string>
+    <string name="adj_highlights">Highlights</string>
+    <string name="adj_shadows">Shadows</string>
+    <string name="adj_warmth">Warmth</string>
+    <string name="adj_tint">Tint</string>
+    <string name="adj_vibrance">Vibrance</string>
+    <string name="adj_sharpness">Detail</string>
+    <string name="adj_vignette">Vignette</string>
+    <string name="preset_pro_auto">Pro Auto</string>
+    <string name="preset_natural">Natural</string>
+    <string name="preset_editorial">Editorial</string>
+    <string name="preset_golden">Golden</string>
+    <string name="preset_cinematic">Cinema</string>
+    <string name="preset_monochrome">Mono</string>
+    <string name="preset_crisp">Studio</string>
+    <string name="crop_original">Orig</string>
+    <string name="crop_4_5">4:5</string>
+    <string name="crop_1_1">1:1</string>
+    <string name="crop_16_9">16:9</string>
+    <string name="crop_3_2">3:2</string>
+
+    <!-- Library -->
+    <string name="library_title">Contact Sheet</string>
+    <string name="library_subtitle_count">%1$d frames developed</string>
+    <string name="library_empty_title">Your Film Roll Is Empty</string>
+    <string name="library_empty_body">Every captured or imported photo is enhanced non-destructively so you can compare RAW and fine-tune anytime.</string>
+    <string name="library_open_camera">Open Camera</string>
+    <string name="library_import_photo">Import Photo</string>
+    <string name="library_delete_confirm_title">Remove frame?</string>
+    <string name="library_delete_confirm_body">This removes the saved RAW and enhanced copy from Aperture\'s library.</string>
+    <string name="library_delete">Delete</string>
+    <string name="library_cancel">Cancel</string>
+    <string name="cd_library_empty_art">Optical glass prism refracting warm light over film contact sheet</string>
+    <string name="cd_photo_thumbnail">Open photo in Darkroom editor</string>
+    <string name="cd_delete_photo">Delete frame from library</string>
+</resources>
