@@ -32,6 +32,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Crop
+import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Tune
@@ -62,6 +63,7 @@ import com.example.model.CompareMode
 import com.example.model.CropAspect
 import com.example.model.DarkroomTab
 import com.example.model.PhotoPreset
+import com.example.model.UpscaleFactor
 import com.example.ui.DarkroomUiState
 import com.example.ui.components.BeforeAfterViewport
 import com.example.ui.components.DarkroomPillChip
@@ -95,7 +97,11 @@ fun DarkroomScreen(
     onUpdateTint: (Float) -> Unit,
     onUpdateVibrance: (Float) -> Unit,
     onUpdateSharpness: (Float) -> Unit,
+    onUpdateClarity: (Float) -> Unit,
+    onUpdateDenoise: (Float) -> Unit,
     onUpdateVignette: (Float) -> Unit,
+    onSelectUpscale: (UpscaleFactor) -> Unit,
+    onApplyHdBoost: () -> Unit,
     onSelectCrop: (CropAspect) -> Unit,
     onSave: () -> Unit,
     onShare: () -> Unit,
@@ -324,30 +330,48 @@ fun DarkroomScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        StudioTabButton(
-                            icon = Icons.Rounded.AutoAwesome,
-                            label = stringResource(R.string.darkroom_tab_looks),
-                            selected = state.activeTab == DarkroomTab.LOOKS,
-                            onClick = { onTabChange(DarkroomTab.LOOKS) },
-                            testTag = "darkroom_tab_looks",
-                        )
-                        StudioTabButton(
-                            icon = Icons.Rounded.Tune,
-                            label = stringResource(R.string.darkroom_tab_adjust),
-                            selected = state.activeTab == DarkroomTab.ADJUST,
-                            onClick = { onTabChange(DarkroomTab.ADJUST) },
-                            testTag = "darkroom_tab_adjust",
-                        )
-                        StudioTabButton(
-                            icon = Icons.Rounded.Crop,
-                            label = stringResource(R.string.darkroom_tab_crop),
-                            selected = state.activeTab == DarkroomTab.CROP,
-                            onClick = { onTabChange(DarkroomTab.CROP) },
-                            testTag = "darkroom_tab_crop",
-                        )
+                    LazyRow(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        item {
+                            StudioTabButton(
+                                icon = Icons.Rounded.AutoAwesome,
+                                label = stringResource(R.string.darkroom_tab_looks),
+                                selected = state.activeTab == DarkroomTab.LOOKS,
+                                onClick = { onTabChange(DarkroomTab.LOOKS) },
+                                testTag = "darkroom_tab_looks",
+                            )
+                        }
+                        item {
+                            StudioTabButton(
+                                icon = Icons.Rounded.HighQuality,
+                                label = stringResource(R.string.darkroom_tab_quality),
+                                selected = state.activeTab == DarkroomTab.QUALITY,
+                                onClick = { onTabChange(DarkroomTab.QUALITY) },
+                                testTag = "darkroom_tab_quality",
+                            )
+                        }
+                        item {
+                            StudioTabButton(
+                                icon = Icons.Rounded.Tune,
+                                label = stringResource(R.string.darkroom_tab_adjust),
+                                selected = state.activeTab == DarkroomTab.ADJUST,
+                                onClick = { onTabChange(DarkroomTab.ADJUST) },
+                                testTag = "darkroom_tab_adjust",
+                            )
+                        }
+                        item {
+                            StudioTabButton(
+                                icon = Icons.Rounded.Crop,
+                                label = stringResource(R.string.darkroom_tab_crop),
+                                selected = state.activeTab == DarkroomTab.CROP,
+                                onClick = { onTabChange(DarkroomTab.CROP) },
+                                testTag = "darkroom_tab_crop",
+                            )
+                        }
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -398,6 +422,119 @@ fun DarkroomScreen(
                                         onClick = { onSelectPreset(preset) },
                                     )
                                 }
+                            }
+                        }
+
+                        DarkroomTab.QUALITY -> {
+                            val adj = state.adjustments
+                            val srcDims = state.sourceDimensions
+                            val outDims = state.outputDimensions
+                            val resText = when {
+                                srcDims != null && outDims != null && state.upscaleFactor != UpscaleFactor.NATIVE ->
+                                    "${srcDims.first}×${srcDims.second} → ${outDims.first}×${outDims.second}"
+                                outDims != null -> "${outDims.first}×${outDims.second}"
+                                else -> "Native"
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(198.dp)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(vertical = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                // Resolution upgrade header + one-tap HD Boost button
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Column {
+                                        Text(
+                                            text = stringResource(R.string.quality_resolution_label),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MutedSilver,
+                                        )
+                                        Text(
+                                            text = resText,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (state.upscaleFactor != UpscaleFactor.NATIVE) EmeraldLock else Alabaster,
+                                        )
+                                    }
+                                    Button(
+                                        onClick = onApplyHdBoost,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = EmeraldLock,
+                                            contentColor = Obsidian,
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier
+                                            .height(48.dp)
+                                            .padding(vertical = 4.dp)
+                                            .testTag("quality_hd_boost_button"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.HighQuality,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Spacer(Modifier.width(5.dp))
+                                        Text(
+                                            text = stringResource(R.string.quality_hd_boost),
+                                            style = MaterialTheme.typography.labelMedium,
+                                        )
+                                    }
+                                }
+
+                                // Upscale factor pills
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    UpscaleFactor.entries.forEach { factor ->
+                                        DarkroomPillChip(
+                                            label = stringResource(factor.labelRes),
+                                            selected = state.upscaleFactor == factor,
+                                            onClick = { onSelectUpscale(factor) },
+                                            activeColor = EmeraldLock,
+                                            modifier = Modifier.weight(1f),
+                                            testTag = "upscale_${factor.name.lowercase()}",
+                                        )
+                                    }
+                                }
+
+                                PrecisionAdjustmentSlider(
+                                    label = stringResource(R.string.adj_clarity),
+                                    value = adj.clarity,
+                                    valueRange = 0f..1.0f,
+                                    displayValue = "+%d".format((adj.clarity * 100).roundToInt()),
+                                    onValueChange = onUpdateClarity,
+                                    onReset = { onUpdateClarity(0f) },
+                                    testTag = "slider_clarity",
+                                )
+                                PrecisionAdjustmentSlider(
+                                    label = stringResource(R.string.adj_denoise),
+                                    value = adj.denoise,
+                                    valueRange = 0f..1.0f,
+                                    displayValue = "+%d".format((adj.denoise * 100).roundToInt()),
+                                    onValueChange = onUpdateDenoise,
+                                    onReset = { onUpdateDenoise(0f) },
+                                    testTag = "slider_denoise",
+                                )
+                                PrecisionAdjustmentSlider(
+                                    label = stringResource(R.string.adj_sharpness),
+                                    value = adj.sharpness,
+                                    valueRange = 0f..1.0f,
+                                    displayValue = "+%d".format((adj.sharpness * 100).roundToInt()),
+                                    onValueChange = onUpdateSharpness,
+                                    onReset = { onUpdateSharpness(0f) },
+                                    testTag = "slider_quality_detail",
+                                )
                             }
                         }
 

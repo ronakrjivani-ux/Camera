@@ -197,9 +197,35 @@ object PhotoEnhancer {
         // Vibrance fills out muted RAW colors without oversaturating vivid subjects
         val vibrance = ((0.36f - meanSat) * 0.85f + 0.14f).coerceIn(0.06f, 0.38f)
 
-        // Crisp optical micro-detail + subtle editorial edge vignette
-        val sharpness = 0.34f
-        val vignette = 0.14f
+        // Estimate subtle high-frequency sensor noise in flat regions for auto denoise
+        var noiseAccum = 0f
+        var flatCount = 0
+        for (y in 1 until h - 1 step 2) {
+            val row = y * w
+            for (x in 1 until w - 1 step 2) {
+                val c = pixels[row + x]
+                val n = pixels[row + x + 1]
+                val d = abs(((c shr 16) and 0xFF) - ((n shr 16) and 0xFF)) +
+                    abs(((c shr 8) and 0xFF) - ((n shr 8) and 0xFF)) +
+                    abs((c and 0xFF) - (n and 0xFF))
+                if (d in 6..36) {
+                    noiseAccum += d / 3f
+                    flatCount++
+                }
+            }
+        }
+        val avgFlatNoise = if (flatCount > 0) noiseAccum / flatCount else 0f
+        val denoise = when {
+            meanLuma < 0.30f && avgFlatNoise > 11f -> 0.44f
+            avgFlatNoise > 14f -> 0.34f
+            avgFlatNoise > 9f -> 0.20f
+            else -> 0.10f
+        }
+
+        // Crisp optical micro-detail + local clarity + subtle editorial edge vignette
+        val sharpness = 0.36f
+        val clarity = 0.22f
+        val vignette = 0.12f
 
         return EditAdjustments(
             exposure = round2(exposure),
@@ -210,9 +236,66 @@ object PhotoEnhancer {
             tint = round2(tint),
             vibrance = round2(vibrance),
             sharpness = round2(sharpness),
+            clarity = round2(clarity),
+            denoise = round2(denoise),
             vignette = round2(vignette),
             monochrome = false,
         )
+    }
+
+    fun qualityBoostAdjustments(base: EditAdjustments): EditAdjustments =
+        base.copy(
+            denoise = max(base.denoise, 0.38f).coerceIn(0f, 1f),
+            clarity = max(base.clarity, 0.48f).coerceIn(0f, 1f),
+            sharpness = max(base.sharpness, 0.56f).coerceIn(0f, 1f),
+            contrast = (base.contrast + 0.08f).coerceIn(-1f, 1f),
+            shadows = max(base.shadows, 0.12f).coerceIn(-1f, 1f),
+            vibrance = max(base.vibrance, 0.16f).coerceIn(-1f, 1f),
+        )
+
+    fun readImageDimensions(file: File): Pair<Int, Int>? {
+        if (!file.exists()) return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val orientation = runCatching {
+            ExifInterface(file.absolutePath).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL,
+            )
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+        return when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90,
+            ExifInterface.ORIENTATION_ROTATE_270 -> bounds.outHeight to bounds.outWidth
+            else -> bounds.outWidth to bounds.outHeight
+        }
+    }
+
+    fun computeTargetDimensions(
+        srcW: Int,
+        srcH: Int,
+        cropAspect: CropAspect,
+        upscaleScale: Float,
+        maxOutputDim: Int = 4096,
+    ): Pair<Int, Int> {
+        val ratio = cropAspect.ratio
+        val (cw, ch) = if (ratio == null) {
+            srcW to srcH
+        } else {
+            val srcRatio = srcW.toFloat() / srcH.toFloat().coerceAtLeast(1f)
+            if (srcRatio > ratio) {
+                (srcH * ratio).roundToInt().coerceIn(1, srcW) to srcH
+            } else {
+                srcW to (srcW / ratio).roundToInt().coerceIn(1, srcH)
+            }
+        }
+        val desiredW = (cw * upscaleScale).roundToInt().coerceAtLeast(1)
+        val desiredH = (ch * upscaleScale).roundToInt().coerceAtLeast(1)
+        val largest = max(desiredW, desiredH)
+        if (largest <= maxOutputDim) return desiredW to desiredH
+        val clamp = maxOutputDim.toFloat() / largest.toFloat()
+        return (desiredW * clamp).roundToInt().coerceAtLeast(1) to
+            (desiredH * clamp).roundToInt().coerceAtLeast(1)
     }
 
     fun adjustmentsForPreset(
@@ -388,14 +471,171 @@ object PhotoEnhancer {
             }
         }
 
-        // Luminance-thresholded unsharp mask for crisp pro lens micro-detail without noise halo
+        // Stage 1: Edge-preserving ISO noise reduction (smooths flat grain before sharpening!)
+        if (adjustments.denoise > 0.03f) {
+            applyEdgePreservingDenoise(pixels, w, h, adjustments.denoise)
+        }
+
+        // Stage 2: Local mid-tone micro-contrast (Clarity)
+        if (adjustments.clarity > 0.03f) {
+            applyClarity(pixels, w, h, adjustments.clarity)
+        }
+
+        // Stage 3: Luminance-thresholded unsharp mask for crisp pro lens micro-detail without noise halo
         if (adjustments.sharpness > 0.02f) {
-            applyUnsharpMask(pixels, w, h, adjustments.sharpness * 0.85f)
+            applyUnsharpMask(pixels, w, h, adjustments.sharpness * 0.90f)
         }
 
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         out.setPixels(pixels, 0, w, 0, 0, w, h)
         return out
+    }
+
+    /**
+     * Progressive multi-stage filtered upscaler + subtle post-upscale detail polish.
+     * Avoids single-pass soft bilinear blur and keeps memory safely capped at maxOutputDim.
+     */
+    fun upscaleHighQuality(
+        source: Bitmap,
+        scaleFactor: Float,
+        maxOutputDim: Int = 4096,
+    ): Bitmap {
+        if (scaleFactor <= 1.02f) return source
+        val clampedScale = min(
+            scaleFactor,
+            maxOutputDim.toFloat() / max(source.width, source.height).toFloat().coerceAtLeast(1f),
+        )
+        if (clampedScale <= 1.02f) return source
+
+        val finalW = (source.width * clampedScale).roundToInt().coerceAtLeast(1)
+        val finalH = (source.height * clampedScale).roundToInt().coerceAtLeast(1)
+
+        var current = source
+        var curW = source.width
+        var curH = source.height
+        val stepRatio = 1.28f
+
+        while (curW < finalW || curH < finalH) {
+            val nextW = min(finalW, (curW * stepRatio).roundToInt().coerceAtLeast(curW + 1))
+            val nextH = min(finalH, (curH * stepRatio).roundToInt().coerceAtLeast(curH + 1))
+            val next = Bitmap.createScaledBitmap(current, nextW, nextH, true)
+            if (current != source && current != next) current.recycle()
+            current = next
+            curW = nextW
+            curH = nextH
+        }
+
+        // Light edge-restoring micro-sharpen after progressive upscale
+        if (current.width >= 3 && current.height >= 3) {
+            val pixels = IntArray(current.width * current.height)
+            current.getPixels(pixels, 0, current.width, 0, 0, current.width, current.height)
+            applyUnsharpMask(pixels, current.width, current.height, strength = 0.28f)
+            val polished = Bitmap.createBitmap(current.width, current.height, Bitmap.Config.ARGB_8888)
+            polished.setPixels(pixels, 0, current.width, 0, 0, current.width, current.height)
+            if (current != source) current.recycle()
+            return polished
+        }
+        return current
+    }
+
+    /**
+     * Fast edge-preserving bilateral-style 3x3 denoiser:
+     * averages neighboring pixels only when their tonal difference is small,
+     * preserving sharp edges while smoothing sensor noise in skies and shadows.
+     */
+    private fun applyEdgePreservingDenoise(pixels: IntArray, w: Int, h: Int, strength: Float) {
+        if (w < 3 || h < 3) return
+        val copy = pixels.copyOf()
+        val maxColorDelta = (20f + strength * 46f).roundToInt() // similarity threshold
+        val blend = (strength * 0.62f).coerceIn(0f, 0.72f)
+
+        for (y in 1 until h - 1) {
+            val row = y * w
+            val rowUp = row - w
+            val rowDown = row + w
+            for (x in 1 until w - 1) {
+                val c = copy[row + x]
+                val cr = (c shr 16) and 0xFF
+                val cg = (c shr 8) and 0xFF
+                val cb = c and 0xFF
+
+                var sumR = cr * 2
+                var sumG = cg * 2
+                var sumB = cb * 2
+                var wSum = 2
+
+                val n1 = copy[rowUp + x]
+                val n2 = copy[rowDown + x]
+                val n3 = copy[row + x - 1]
+                val n4 = copy[row + x + 1]
+
+                // Unrolled 4-neighbor edge-aware accumulation (zero allocation)
+                val nArr = intArrayOf(n1, n2, n3, n4)
+                for (n in nArr) {
+                    val nr = (n shr 16) and 0xFF
+                    val ng = (n shr 8) and 0xFF
+                    val nb = n and 0xFF
+                    val diff = (abs(nr - cr) + abs(ng - cg) + abs(nb - cb)) / 3
+                    if (diff <= maxColorDelta) {
+                        val wt = if (diff <= maxColorDelta / 2) 2 else 1
+                        sumR += nr * wt
+                        sumG += ng * wt
+                        sumB += nb * wt
+                        wSum += wt
+                    }
+                }
+
+                if (wSum > 2) {
+                    val avgR = sumR.toFloat() / wSum
+                    val avgG = sumG.toFloat() / wSum
+                    val avgB = sumB.toFloat() / wSum
+                    val outR = (cr + (avgR - cr) * blend).roundToInt().coerceIn(0, 255)
+                    val outG = (cg + (avgG - cg) * blend).roundToInt().coerceIn(0, 255)
+                    val outB = (cb + (avgB - cb) * blend).roundToInt().coerceIn(0, 255)
+                    pixels[row + x] = (c and 0xFF000000.toInt()) or (outR shl 16) or (outG shl 8) or outB
+                }
+            }
+        }
+    }
+
+    /**
+     * Local mid-tone micro-contrast (Clarity):
+     * compares each pixel against a wider radius-2 neighborhood and applies a soft
+     * mid-tone bell weight so texture pops cleanly without harsh edge clipping.
+     */
+    private fun applyClarity(pixels: IntArray, w: Int, h: Int, strength: Float) {
+        if (w < 5 || h < 5) return
+        val copy = pixels.copyOf()
+        val gain = strength * 0.65f
+
+        for (y in 2 until h - 2) {
+            val row = y * w
+            val rUp2 = row - w * 2
+            val rDn2 = row + w * 2
+            for (x in 2 until w - 2) {
+                val c = copy[row + x]
+                val cr = (c shr 16) and 0xFF
+                val cg = (c shr 8) and 0xFF
+                val cb = c and 0xFF
+                val lum = (0.299f * cr + 0.587f * cg + 0.114f * cb) / 255f
+                // Peak boost in mid-tones, gently tapered in deep shadows & highlights
+                val midWeight = (4f * lum * (1f - lum)).coerceIn(0.15f, 1f) * gain
+
+                val t = copy[rUp2 + x]
+                val b = copy[rDn2 + x]
+                val l = copy[row + x - 2]
+                val r = copy[row + x + 2]
+
+                val avgR = (((t shr 16) and 0xFF) + ((b shr 16) and 0xFF) + ((l shr 16) and 0xFF) + ((r shr 16) and 0xFF)) shr 2
+                val avgG = (((t shr 8) and 0xFF) + ((b shr 8) and 0xFF) + ((l shr 8) and 0xFF) + ((r shr 8) and 0xFF)) shr 2
+                val avgB = ((t and 0xFF) + (b and 0xFF) + (l and 0xFF) + (r and 0xFF)) shr 2
+
+                val outR = (cr + (cr - avgR) * midWeight).roundToInt().coerceIn(0, 255)
+                val outG = (cg + (cg - avgG) * midWeight).roundToInt().coerceIn(0, 255)
+                val outB = (cb + (cb - avgB) * midWeight).roundToInt().coerceIn(0, 255)
+                pixels[row + x] = (c and 0xFF000000.toInt()) or (outR shl 16) or (outG shl 8) or outB
+            }
+        }
     }
 
     private fun applyUnsharpMask(pixels: IntArray, w: Int, h: Int, strength: Float) {
@@ -503,7 +743,7 @@ object PhotoEnhancer {
         val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return null
         return runCatching {
             resolver.openOutputStream(uri)?.use { out ->
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 98, out)
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 values.clear()
@@ -523,7 +763,7 @@ object PhotoEnhancer {
         val file = File(shareDir, "aperture_enhanced_${System.currentTimeMillis()}.jpg")
         return runCatching {
             FileOutputStream(file).use { out ->
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 94, out)
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 96, out)
             }
             FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         }.getOrNull()

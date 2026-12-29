@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-debug-apk:
     runs-on: ubuntu-latest
@@ -42,9 +45,21 @@ jobs:
       - name: Build Debug APK
         run: ./gradlew :app:assembleDebug --no-daemon
 
+      - name: Copy APK with clean name
+        run: cp app/build/outputs/apk/debug/app-debug.apk Aperture.apk
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: Aperture-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: Aperture.apk
           if-no-files-found: error
+
+      - name: Publish direct APK to Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Aperture Latest APK
+          body: Download Aperture.apk directly below and tap it on your Android phone to install.
+          files: Aperture.apk
+          make_latest: true

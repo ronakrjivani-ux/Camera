@@ -6,6 +6,7 @@ import com.example.engine.PhotoEnhancer
 import com.example.model.CropAspect
 import com.example.model.EditAdjustments
 import com.example.model.PhotoPreset
+import com.example.model.UpscaleFactor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -47,12 +48,13 @@ class PhotoRepository(
         preset: PhotoPreset,
         adjustments: EditAdjustments,
         cropAspect: CropAspect,
+        upscaleFactor: UpscaleFactor = UpscaleFactor.NATIVE,
     ): PhotoEntry = withContext(Dispatchers.IO) {
         val preview = PhotoEnhancer.decodeOrientedBitmap(rawFile, 720)
         val thumbFile = File(photosDir, "thumb_${System.currentTimeMillis()}.jpg")
         if (preview != null) {
             val enhanced = PhotoEnhancer.applyEnhancements(preview, adjustments, cropAspect)
-            PhotoEnhancer.saveJpeg(enhanced, thumbFile, quality = 86)
+            PhotoEnhancer.saveJpeg(enhanced, thumbFile, quality = 88)
             if (enhanced != preview) enhanced.recycle()
             preview.recycle()
         }
@@ -73,8 +75,11 @@ class PhotoRepository(
             tint = adjustments.tint,
             vibrance = adjustments.vibrance,
             sharpness = adjustments.sharpness,
+            clarity = adjustments.clarity,
+            denoise = adjustments.denoise,
             vignette = adjustments.vignette,
             monochrome = adjustments.monochrome,
+            upscaleFactorName = upscaleFactor.name,
         )
         val id = photoDao.insertPhoto(draft)
         draft.copy(id = id)
@@ -85,13 +90,14 @@ class PhotoRepository(
         preset: PhotoPreset,
         adjustments: EditAdjustments,
         cropAspect: CropAspect,
+        upscaleFactor: UpscaleFactor,
     ): PhotoEntry = withContext(Dispatchers.IO) {
         val rawFile = File(entry.rawFilePath)
         val thumbFile = File(entry.thumbnailPath)
         val preview = PhotoEnhancer.decodeOrientedBitmap(rawFile, 720)
         if (preview != null) {
             val enhanced = PhotoEnhancer.applyEnhancements(preview, adjustments, cropAspect)
-            PhotoEnhancer.saveJpeg(enhanced, thumbFile, quality = 86)
+            PhotoEnhancer.saveJpeg(enhanced, thumbFile, quality = 88)
             if (enhanced != preview) enhanced.recycle()
             preview.recycle()
         }
@@ -107,8 +113,11 @@ class PhotoRepository(
             tint = adjustments.tint,
             vibrance = adjustments.vibrance,
             sharpness = adjustments.sharpness,
+            clarity = adjustments.clarity,
+            denoise = adjustments.denoise,
             vignette = adjustments.vignette,
             monochrome = adjustments.monochrome,
+            upscaleFactorName = upscaleFactor.name,
         )
         photoDao.updatePhoto(updated)
         updated

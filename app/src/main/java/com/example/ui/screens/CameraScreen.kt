@@ -108,6 +108,7 @@ import com.example.R
 import com.example.data.PhotoEntry
 import com.example.engine.FrameAndLightAnalyzer
 import com.example.engine.HorizonLevelMonitor
+import com.example.model.CaptureQuality
 import com.example.model.FlashSetting
 import com.example.model.GridOverlay
 import com.example.model.WhiteBalancePreset
@@ -153,6 +154,7 @@ fun CameraScreen(
     onSelectWhiteBalance: (WhiteBalancePreset) -> Unit,
     onToggleAutoLight: () -> Unit,
     onToggleAutoEnhance: () -> Unit,
+    onToggleCaptureQuality: () -> Unit,
     onToggleHistogram: () -> Unit,
     onToggleProDeck: () -> Unit,
     onSetManualEvBias: (Float) -> Unit,
@@ -270,8 +272,8 @@ fun CameraScreen(
         }
     }
 
-    // Bind CameraX whenever lens facing or retry changes (white balance applies dynamically without rebind!)
-    LaunchedEffect(state.isFrontCamera, bindRetryToken, previewView, lifecycleOwner) {
+    // Bind CameraX whenever lens facing, capture quality, or retry changes (white balance applies dynamically without rebind!)
+    LaunchedEffect(state.isFrontCamera, state.captureQuality, bindRetryToken, previewView, lifecycleOwner) {
         val pView = previewView ?: return@LaunchedEffect
         val providerFuture = ProcessCameraProvider.getInstance(context)
         providerFuture.addListener(
@@ -299,8 +301,14 @@ fun CameraScreen(
                         .build()
                         .also { it.surfaceProvider = pView.surfaceProvider }
 
+                    val captureMode = if (state.captureQuality == CaptureQuality.ULTRA) {
+                        ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
+                    } else {
+                        ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
+                    }
                     val capture = ImageCapture.Builder()
-                        .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                        .setCaptureMode(captureMode)
+                        .setJpegQuality(state.captureQuality.jpegQuality)
                         .setTargetRotation(rotation)
                         .build()
 
@@ -732,34 +740,51 @@ fun CameraScreen(
                 }
             }
 
-            // Second compact row: Auto-Light / Auto-Enhance status chips + Live Histogram
+            // Second compact row: Auto-Light / Auto-Enhance / Capture Quality chips + Live Histogram
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.Top,
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    CompactToggleChip(
-                        icon = Icons.Rounded.WbSunny,
-                        label = stringResource(R.string.label_auto_light),
-                        active = state.autoLightEnabled,
-                        activeColor = ApertureAmber,
-                        onClick = onToggleAutoLight,
-                        testTag = "camera_auto_light_chip",
-                    )
-                    CompactToggleChip(
-                        icon = Icons.Rounded.AutoAwesome,
-                        label = stringResource(
-                            if (state.autoEnhanceOnCapture) R.string.label_auto_enhance
-                            else R.string.label_raw_only,
-                        ),
-                        active = state.autoEnhanceOnCapture,
-                        activeColor = EmeraldLock,
-                        onClick = onToggleAutoEnhance,
-                        testTag = "camera_auto_enhance_chip",
-                    )
+                LazyRow(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    item {
+                        CompactToggleChip(
+                            icon = Icons.Rounded.WbSunny,
+                            label = stringResource(R.string.label_auto_light),
+                            active = state.autoLightEnabled,
+                            activeColor = ApertureAmber,
+                            onClick = onToggleAutoLight,
+                            testTag = "camera_auto_light_chip",
+                        )
+                    }
+                    item {
+                        CompactToggleChip(
+                            icon = Icons.Rounded.AutoAwesome,
+                            label = stringResource(
+                                if (state.autoEnhanceOnCapture) R.string.label_auto_enhance
+                                else R.string.label_raw_only,
+                            ),
+                            active = state.autoEnhanceOnCapture,
+                            activeColor = EmeraldLock,
+                            onClick = onToggleAutoEnhance,
+                            testTag = "camera_auto_enhance_chip",
+                        )
+                    }
+                    item {
+                        CompactToggleChip(
+                            icon = Icons.Rounded.CenterFocusStrong,
+                            label = stringResource(state.captureQuality.labelRes),
+                            active = state.captureQuality == CaptureQuality.ULTRA,
+                            activeColor = ApertureAmber,
+                            onClick = onToggleCaptureQuality,
+                            testTag = "camera_capture_quality_chip",
+                        )
+                    }
                 }
 
                 if (state.showHistogram) {

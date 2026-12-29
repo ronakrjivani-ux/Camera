@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.example.model.CropAspect
 import com.example.model.EditAdjustments
+import com.example.model.UpscaleFactor
 
 @Entity(tableName = "photos")
 data class PhotoEntry(
@@ -23,8 +24,11 @@ data class PhotoEntry(
     val tint: Float = 0f,
     val vibrance: Float = 0f,
     val sharpness: Float = 0f,
+    val clarity: Float = 0f,
+    val denoise: Float = 0f,
     val vignette: Float = 0f,
     val monochrome: Boolean = false,
+    val upscaleFactorName: String = UpscaleFactor.NATIVE.name,
 ) {
     fun toAdjustments(): EditAdjustments = EditAdjustments(
         exposure = exposure,
@@ -35,10 +39,14 @@ data class PhotoEntry(
         tint = tint,
         vibrance = vibrance,
         sharpness = sharpness,
+        clarity = clarity,
+        denoise = denoise,
         vignette = vignette,
         monochrome = monochrome,
     )
 
     fun toCropAspect(): CropAspect =
         CropAspect.entries.firstOrNull { it.name == cropAspectName } ?: CropAspect.ORIGINAL
+
+    fun toUpscaleFactor(): UpscaleFactor = UpscaleFactor.fromName(upscaleFactorName)
 }

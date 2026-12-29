@@ -47,8 +47,32 @@ enum class CropAspect(
 
 enum class DarkroomTab(@StringRes val labelRes: Int) {
     LOOKS(R.string.darkroom_tab_looks),
+    QUALITY(R.string.darkroom_tab_quality),
     ADJUST(R.string.darkroom_tab_adjust),
     CROP(R.string.darkroom_tab_crop),
+}
+
+enum class CaptureQuality(
+    @StringRes val labelRes: Int,
+    val jpegQuality: Int,
+) {
+    BALANCED(R.string.label_quality_std, 92),
+    ULTRA(R.string.label_quality_ultra, 98),
+}
+
+enum class UpscaleFactor(
+    @StringRes val labelRes: Int,
+    val scale: Float,
+) {
+    NATIVE(R.string.upscale_1x, 1.0f),
+    HD_1_5(R.string.upscale_1_5x, 1.5f),
+    ULTRA_2X(R.string.upscale_2x, 2.0f),
+    ;
+
+    companion object {
+        fun fromName(name: String): UpscaleFactor =
+            entries.firstOrNull { it.name == name } ?: NATIVE
+    }
 }
 
 enum class CompareMode {
@@ -87,7 +111,9 @@ data class EditAdjustments(
     val warmth: Float = 0f,        // -1.0 (cool) .. +1.0 (warm)
     val tint: Float = 0f,          // -1.0 (green) .. +1.0 (magenta)
     val vibrance: Float = 0f,      // -1.0 .. +1.0
-    val sharpness: Float = 0f,     // 0.0 .. +1.0
+    val sharpness: Float = 0f,     // 0.0 .. +1.0 (fine pixel edge detail)
+    val clarity: Float = 0f,       // 0.0 .. +1.0 (local mid-tone micro-contrast)
+    val denoise: Float = 0f,       // 0.0 .. +1.0 (edge-preserving ISO noise reduction)
     val vignette: Float = 0f,      // 0.0 .. +1.0
     val monochrome: Boolean = false,
 ) {
@@ -101,6 +127,8 @@ data class EditAdjustments(
             kotlin.math.abs(tint) < 0.01f &&
             kotlin.math.abs(vibrance) < 0.01f &&
             sharpness < 0.01f &&
+            clarity < 0.01f &&
+            denoise < 0.01f &&
             vignette < 0.01f
 
     fun summaryBadge(): String {
@@ -112,14 +140,17 @@ data class EditAdjustments(
             val k = (warmth * 900).toInt()
             parts.add("WB %+dK".format(k))
         }
-        if (kotlin.math.abs(shadows) >= 0.05f) {
-            parts.add("SH %+d".format((shadows * 100).toInt()))
+        if (clarity >= 0.05f) {
+            parts.add("CLR +%d".format((clarity * 100).toInt()))
         }
-        if (kotlin.math.abs(highlights) >= 0.05f) {
-            parts.add("HL %+d".format((highlights * 100).toInt()))
+        if (denoise >= 0.05f) {
+            parts.add("NR +%d".format((denoise * 100).toInt()))
         }
         if (sharpness >= 0.05f) {
             parts.add("DET +%d".format((sharpness * 100).toInt()))
+        }
+        if (kotlin.math.abs(shadows) >= 0.05f) {
+            parts.add("SH %+d".format((shadows * 100).toInt()))
         }
         return if (parts.isEmpty()) "RAW • BALANCED" else parts.take(4).joinToString("  •  ")
     }

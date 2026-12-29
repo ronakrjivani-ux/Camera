@@ -32,6 +32,9 @@
     <string name="label_auto_light">AUTO LIGHT</string>
     <string name="label_auto_enhance">AUTO PRO</string>
     <string name="label_raw_only">RAW</string>
+    <string name="label_quality_std">STD</string>
+    <string name="label_quality_ultra">MAX Q</string>
+    <string name="cd_toggle_capture_quality">Toggle maximum capture quality</string>
     <string name="label_controls">PRO</string>
     <string name="label_flash_off">OFF</string>
     <string name="label_flash_auto">AUTO</string>
@@ -80,10 +83,17 @@
     <string name="darkroom_enhancing">Enhancing details &amp; color…</string>
     <string name="darkroom_auto_summary_label">Auto-calibrated from RAW histogram</string>
     <string name="darkroom_tab_looks">Looks</string>
+    <string name="darkroom_tab_quality">Quality</string>
     <string name="darkroom_tab_adjust">Adjust</string>
     <string name="darkroom_tab_crop">Crop</string>
     <string name="darkroom_empty_title">No Active Frame</string>
     <string name="darkroom_empty_body">Capture a frame or import a photo to automatically balance lighting, color, and micro-detail.</string>
+    <string name="quality_hd_boost">HD Boost</string>
+    <string name="quality_resolution_label">EXPORT RESOLUTION</string>
+    <string name="quality_upgraded_toast">HD Quality Boost applied</string>
+    <string name="upscale_1x">1× Orig</string>
+    <string name="upscale_1_5x">1.5× Crisp</string>
+    <string name="upscale_2x">2× HD</string>
     <string name="adj_exposure">Exposure</string>
     <string name="adj_contrast">Contrast</string>
     <string name="adj_highlights">Highlights</string>
@@ -92,6 +102,8 @@
     <string name="adj_tint">Tint</string>
     <string name="adj_vibrance">Vibrance</string>
     <string name="adj_sharpness">Detail</string>
+    <string name="adj_clarity">Clarity</string>
+    <string name="adj_denoise">Denoise</string>
     <string name="adj_vignette">Vignette</string>
     <string name="preset_pro_auto">Pro Auto</string>
     <string name="preset_natural">Natural</string>
